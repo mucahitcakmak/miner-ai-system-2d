@@ -13,7 +13,10 @@ canvas{display:block;width:100%;height:100%}
 #top input{width:7ch}
 #hud{position:fixed;left:8px;top:calc(8px + env(safe-area-inset-top,0px));background:var(--hud);padding:8px 10px;border:1px solid #3a3a6a;line-height:1.5;pointer-events:none}
 #help{position:fixed;right:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));background:var(--hud);padding:8px 10px;border:1px solid #3a3a6a;line-height:1.5;text-align:right}
-#hud,#bk,#wtree,#help,#top{border-radius:8px;background:rgba(16,16,38,.88)}
+#cfg{position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top,0px));transform:translateX(-50%);width:330px;max-height:80%;overflow:auto;border:1px solid #3a3a6a;padding:8px 10px;font-size:12px;line-height:1.6}
+#cfg input{font:inherit;width:7ch;background:#2a2a50;color:var(--fg);border:1px solid #4a4a8a;padding:1px 4px}
+#cfg .g{color:#ff9a3c;font-weight:700;margin-top:6px}#cfg label{display:flex;justify-content:space-between;gap:8px}
+#hud,#bk,#wtree,#help,#top,#cfg{border-radius:8px;background:rgba(16,16,38,.88)}
 #hud{width:236px;font-size:12.5px}
 #bk{position:fixed;left:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));width:262px;border:1px solid #3a3a6a;padding:8px 10px;line-height:1.55;font-size:12.5px;pointer-events:none}
 #wtree{position:fixed;right:8px;top:calc(124px + env(safe-area-inset-top,0px));border:1px solid #3a3a6a;padding:8px 10px;width:460px;font-size:12px}
@@ -28,13 +31,14 @@ canvas{display:block;width:100%;height:100%}
 </style></head><body>
 <canvas id="c"></canvas>
 <div id="hud" class="win"></div><div id="bk" class="win"></div><div id="wtree" class="win"><div class="h" style="color:#c9c9ee">DAVRANIŞ AĞACI · canlı</div><canvas id="tree"></canvas><div id="tlog"></div></div>
-<div id="top"><div id="tb"><button data-w="hud" class="on">Bilgi</button><button data-w="bk" class="on">Breaker</button><button data-w="wtree" class="on">Ağaç</button><button data-w="help" class="on">Yardım</button></div><button id="st">Stamina: KAPALI</button><br><span id="pc"></span></div>
+<div id="top"><div id="tb"><button data-w="hud" class="on">Bilgi</button><button data-w="bk" class="on">Breaker</button><button data-w="wtree" class="on">Ağaç</button><button data-w="help" class="on">Yardım</button><button data-w="cfg">Ayar</button></div><input id="rc" placeholder="oda kodu"> <button id="rcb">Gir</button><br><button id="st">Stamina: KAPALI</button><br><span id="pc"></span></div>
+<div id="cfg" class="win" style="display:none"></div>
 <div id="help">WASD/Oklar: hareket<br>Shift: koş (22) · C: eğil (4)<br>B: kutu (6.5) · M: tüm harita · +/- tekerlek: zoom<br>G: modül sınırları · T: AI debug · F: yetenek CD sıfırla<br>R (4 sn basılı): herkesi sıfırla<br>G: modül sınırları · R: respawn</div>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
 // ===== CONFIG (stud) =====
 const CM_PER_STUD=28;
-const SPEED={walk:8,runBoost:14,runAccel:50,carry:6.5,crouch:4};
+const SPEED={walk:8,runBoost:14,runAccel:50,carry:6.5,crouch:4,stam:7};
 const WALL=1, PLAYER_R=0.9;
 // ===== MODULES (modüler; sonradan düzenlenebilir) =====
 // t: special | corridor | junction | circle ; r:[x,y,w,h] ; c:[x,y],R
@@ -83,7 +87,7 @@ const cv=document.getElementById('c'),ctx=cv.getContext('2d'),hud=document.getEl
 let W,H,dpr;
 function rs(){dpr=devicePixelRatio||1;W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr}
 addEventListener('resize',rs);rs();
-const P={x:SPAWN_PLAYER[0],y:SPAWN_PLAYER[1],sp:0,dx:1,dy:0,face:1,st:7,tired:false,run:false};
+const P={x:SPAWN_PLAYER[0],y:SPAWN_PLAYER[1],sp:0,dx:1,dy:0,face:1,st:SPEED.stam,tired:false,run:false};
 let zoom=10,carry=false,showMods=false,ov=false;
 const keys={};
 addEventListener('keydown',e=>{
@@ -102,7 +106,7 @@ function update(dt){
   const mag=Math.hypot(ix,iy);
   if(mag){ix/=mag;iy/=mag;P.dx=ix;P.dy=iy;if(ix)P.face=ix>0?1:-1}
   const crouch=keys['c'];const run=!!keys['shift']&&!crouch&&!carry&&mag>0&&(!stOn||!P.tired);P.run=run;
-  if(stOn){if(run)P.st=Math.max(0,P.st-dt);else P.st=Math.min(7,P.st+1.4*dt);if(P.st<=0)P.tired=true;else if(P.tired&&P.st>=1.5)P.tired=false}else{P.st=7;P.tired=false}
+  if(stOn){if(run)P.st=Math.max(0,P.st-dt);else P.st=Math.min(SPEED.stam,P.st+1.4*dt);if(P.st<=0)P.tired=true;else if(P.tired&&P.st>=1.5)P.tired=false}else{P.st=SPEED.stam;P.tired=false}
   let target=0;
   if(mag){target=crouch?SPEED.crouch:carry?SPEED.carry:run?SPEED.walk+SPEED.runBoost:SPEED.walk}
   if(P.sp<target)P.sp=Math.min(target,P.sp+(run&&!crouch&&!carry?SPEED.runAccel:200)*dt);
@@ -160,7 +164,7 @@ function draw(){
   // kendini işaretle
   ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(sx,sy+u*1.6,u*2.2,u*1.1,0,0,7);ctx.stroke();
   ctx.fillStyle='#fff';ctx.textAlign='center';ctx.font='bold 12px monospace';ctx.fillText('▼ SEN',sx,sy-u*3.2);
-  if(stOn){const bw=u*5,bx=sx-bw/2,by=sy+u*2.6;ctx.fillStyle='#000a';ctx.fillRect(bx-1,by-1,bw+2,u*.9+2);ctx.fillStyle=P.tired?'#e04040':'#4adf7a';ctx.fillRect(bx,by,bw*P.st/7,u*.9)}
+  if(stOn){const bw=u*5,bx=sx-bw/2,by=sy+u*2.6;ctx.fillStyle='#000a';ctx.fillRect(bx-1,by-1,bw+2,u*.9+2);ctx.fillStyle=P.tired?'#e04040':'#4adf7a';ctx.fillRect(bx,by,bw*P.st/SPEED.stam,u*.9)}
   ctx.textAlign='left';
   // HUD
   hudRender();drawOverlay();
@@ -171,7 +175,7 @@ const PR=SPEED.walk+SPEED.runBoost;
 const RATIO={walk:6/18,chase:15/18,overdrive:30/18};
 const CV={walk:PR*RATIO.walk,chase:PR*RATIO.chase,overdrive:PR*RATIO.overdrive}; // stud/s
 const dS=(sp,t)=>sp*t, dT=(d,sp)=>d/sp;
-const AI={sight:45,catchR:2.6,investigate:[6,10],search:[10,15],loseT:2,relaxAfterCatch:10,patrolWait:[3,5],turn:3.5,inv:CV.walk*1.5,noise:{crouch:6,walk:20,run:45},skillCd:90,od:{start:.65,accel:.5,run:2.5,brake:1},recovery:[2,3],excavate:[10,20],excavateP:.5,breach:{warn:2.5,drill:3}};
+const AI={sight:45,catchR:2.6,investigate:[6,10],search:[10,15],loseT:2,relaxAfterCatch:10,patrolWait:[3,5],turn:3.5,noise:{crouch:6,walk:20,run:32},skillCd:0,stressDecay:2.5,safeDecay:6,od:{start:.65,accel:4,run:12,brake:1,turn:4},recovery:[2,3],excavate:[10,20],excavateP:.5,breach:{warn:2.5,drill:3}};
 const CR_R=1.6,CS=2,GX0=-120,GY0=-80,GW=172,GH=80,D8=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
 const rnd=(a,b)=>a+Math.random()*(b-a),rr=a=>rnd(a[0],a[1]);
 const okR=(x,y,r)=>{if(!walk(x,y))return false;for(let i=0;i<8;i++){const a=i*.7854;if(!walk(x+Math.cos(a)*r,y+Math.sin(a)*r))return false}return true};
@@ -214,14 +218,15 @@ const DIR={S:{},cd:{},
   add(id,v){this.S[id]=Math.max(0,Math.min(100,this.get(id)+v))},
   ev(id,k,v,cool){const key=id+k,n=performance.now()/1000;if((this.cd[key]||0)>n)return;this.cd[key]=n+cool;this.add(id,v)},
   tick(dt,I,C){for(const i of I){const id=i.p.id;
-    if(i.safe)this.add(id,-3*dt);else if(i.d>60&&C.targetId!==id)this.add(id,-.5*dt);
+    const act=C.targetId===id&&(C.state==='CHASE'||C.state.startsWith('OVERDRIVE'));
+    if(i.safe)this.add(id,-AI.safeDecay*dt);else if(!i.see&&!i.hear&&!act)this.add(id,-AI.stressDecay*dt);
     if(i.hear&&i.d<30)this.ev(id,'h',5,4);if(i.see)this.ev(id,'s',10,6);
     if(C.state==='CHASE'&&C.targetId===id)this.add(id,1.5*dt)}},
-  w(id){const s=this.get(id);return s>=75?.15:s>=45?1:1.6},
-  allow(i){return this.get(i.p.id)<75||i.d<15}, // yüksek stres: yeni araştırma yok, yakınsa istisna
-  pick(c){const w=c.map(i=>this.w(i.p.id));let r=Math.random()*w.reduce((a,b)=>a+b,0);for(let k=0;k<c.length;k++){r-=w[k];if(r<=0)return c[k]}return c[c.length-1]}};
+  w(i){const s=this.get(i.p.id);return i.see&&i.hear?1.6:s>=75?.15:s>=45?1:1.6},
+  allow(i){return this.get(i.p.id)<75||i.d<15||(i.see&&i.hear)}, // yüksek stres: yeni araştırma yok, yakınsa istisna
+  pick(c){const w=c.map(i=>this.w(i));let r=Math.random()*w.reduce((a,b)=>a+b,0);for(let k=0;k<c.length;k++){r-=w[k];if(r<=0)return c[k]}return c[c.length-1]}};
 // --- yaratık state machine (yeni state = STATES'e, yeni yetenek = SKILLS'e ekle) ---
-const CR={x:SPAWN_CREATURE[0],y:SPAWN_CREATURE[1],hd:Math.PI,sp:0,v:0,state:'PATROL',t:0,path:null,pi:0,targetId:null,lx:0,ly:0,lost:0,wait:.5,dur:0,rp:0,relax:0,cd:20,sk:0,bw:null,warn:0,tx:SPAWN_CREATURE[0],ty:SPAWN_CREATURE[1],first:false,last:-1};
+const CR={x:SPAWN_CREATURE[0],y:SPAWN_CREATURE[1],hd:Math.PI,sp:0,v:0,state:'PATROL',t:0,path:null,pi:0,targetId:null,lx:0,ly:0,lost:0,wait:.5,dur:0,rp:0,relax:0,cd:0,sk:0,bw:null,warn:0,tx:SPAWN_CREATURE[0],ty:SPAWN_CREATURE[1],first:false,last:-1};
 const SC={PATROL:'#5ec26a',EXCAVATE:'#e0b030',INVESTIGATE:'#4aa8ff',SEARCH:'#9a85ff',CHASE:'#ff5a4a',CATCH:'#ff2d8a',OVERDRIVE_START:'#ffa23c',OVERDRIVE:'#ff6a00',OVERDRIVE_BRAKE:'#ffd24a',BREACH_START:'#c49a62',BREACH:'#e0782a',RECOVERY:'#7fa6c9'};
 const LB={OVERDRIVE_START:'OD START',OVERDRIVE_BRAKE:'OD BRAKE',BREACH_START:'BR START'},lb=s=>LB[s]||s;
 const HIST=[];let trn={f:'',t:'PATROL',w:'başlangıç',n:0,at:performance.now()};
@@ -261,7 +266,7 @@ const STATES={
   INVESTIGATE:{enter(C,p){C.lx=p.x;C.ly=p.y;C.dur=rr(AI.investigate);goTo(C,C.lx,C.ly)},
     update(C,dt,I){const c=cands(I),s=c.filter(i=>i.see);if(s.length)return chase(C,DIR.pick(s),'oyuncuyu gördü');
       const h=c.filter(i=>i.hear);if(h.length){const t=DIR.pick(h);if(t.d<12)return chase(C,t,'çok yakın ses');C.t=0;if(Math.hypot(t.p.x-C.lx,t.p.y-C.ly)>8){C.lx=t.p.x;C.ly=t.p.y;goTo(C,C.lx,C.ly)}}
-      follow(C,dt,AI.inv,AI.turn);if(C.t>C.dur)setState(C,'PATROL',null,'ses kesildi')}},
+      follow(C,dt,CV.walk*1.5,AI.turn);if(C.t>C.dur)setState(C,'PATROL',null,'ses kesildi')}},
   CHASE:{enter(C){C.lost=0;C.rp=0},
     update(C,dt,I){const i=I.find(x=>x.p.id===C.targetId);
       if(!i||i.safe)return setState(C,'SEARCH',null,'hedef güvenli bölgede');
@@ -280,12 +285,14 @@ const STATES={
     update(C,dt){C.sp=0;if(C.t>1.5){C.relax=AI.relaxAfterCatch;setState(C,'PATROL',null,'oyuncu spawn\'a ışınlandı')}}},
   OVERDRIVE_START:{enter(C){C.sp=0;C.path=null;const i=allPlayers().find(p=>p.id===C.targetId);if(i)DIR.ev(i.id,'od',20,10)},
     update(C,dt){C.sp=0;if(C.t>AI.od.start)setState(C,'OVERDRIVE',null,'motor ateşlendi')}},
-  OVERDRIVE:{enter(C){C.v=CV.chase},
-    update(C,dt,I){C.v=Math.min(CV.overdrive,C.v+(CV.overdrive-CV.chase)/AI.od.accel*dt);
+  OVERDRIVE:{enter(C){C.v=CV.chase;C.rp=0},
+    update(C,dt,I){C.v=Math.min(CV.overdrive,C.v+(CV.overdrive-CV.chase)/Math.max(.1,AI.od.accel)*dt);
       const i=I.find(x=>x.p.id===C.targetId);
-      if(i){const da=((Math.atan2(i.p.y-C.y,i.p.x-C.x)-C.hd+Math.PI*3)%(Math.PI*2))-Math.PI;C.hd+=Math.max(-.6*dt,Math.min(.6*dt,da))}
-      C.sp=C.v;if(!movDir(C,dt))return setState(C,'OVERDRIVE_BRAKE',null,'duvara çarptı');
-      if(i&&!i.safe&&i.d<AI.catchR)return setState(C,'CATCH',i.p,'overdrive yakaladı');
+      if(i&&i.safe)return setState(C,'OVERDRIVE_BRAKE',null,'hedef güvenli bölgede');
+      if(i&&i.d<AI.catchR)return setState(C,'CATCH',i.p,'overdrive yakaladı');
+      if(i&&(i.see||i.hear)){C.lx=i.p.x;C.ly=i.p.y}
+      C.rp-=dt;if(C.rp<=0){C.rp=.3;goTo(C,C.lx,C.ly)}
+      if(follow(C,dt,C.v,AI.od.turn)){const k=(Math.random()*PP.length)|0;C.lx=PP[k][0];C.ly=PP[k][1];goTo(C,C.lx,C.ly)} // hedef kayıpsa durma, koşmaya devam
       if(C.t>AI.od.run)setState(C,'OVERDRIVE_BRAKE',null,'süre doldu')}},
   OVERDRIVE_BRAKE:{enter(C){C.v=C.sp},
     update(C,dt,I){C.v=Math.max(0,C.v-CV.overdrive/AI.od.brake*dt);C.sp=C.v;if(!movDir(C,dt))C.v=0;
@@ -308,9 +315,9 @@ function creatureUpdate(dt){const C=CR;C.t+=dt;C.relax=Math.max(0,C.relax-dt);C.
   DIR.tick(dt,I,C);STATES[C.state].update(C,dt,I)}
 const tpSpawn=()=>{P.x=SPAWN_PLAYER[0];P.y=SPAWN_PLAYER[1];P.sp=0};
 const tpPlayer=id=>{if(id===ID)tpSpawn();else tx({t:'tp',id})};
-function doReset(){tpSpawn();P.st=7;P.tired=false;carry=false;DIR.S={};
+function doReset(){tpSpawn();P.st=SPEED.stam;P.tired=false;carry=false;DIR.S={};
   for(const w of BLOCKS){w.open=false;w.prog=0}buildGrid();
-  Object.assign(CR,{x:SPAWN_CREATURE[0],y:SPAWN_CREATURE[1],tx:SPAWN_CREATURE[0],ty:SPAWN_CREATURE[1],hd:Math.PI,sp:0,v:0,relax:0,cd:20,targetId:null,path:null});setState(CR,'PATROL',null,'sunucu sıfırlandı')}
+  Object.assign(CR,{x:SPAWN_CREATURE[0],y:SPAWN_CREATURE[1],tx:SPAWN_CREATURE[0],ty:SPAWN_CREATURE[1],hd:Math.PI,sp:0,v:0,relax:0,cd:0,targetId:null,path:null});setState(CR,'PATROL',null,'sunucu sıfırlandı')}
 function resetAll(){doReset();tx({t:'reset'})}
 function stepWorld(dt){const k=Math.min(1,dt*12);for(const o of others.values()){o.x+=(o.tx-o.x)*k;o.y+=(o.ty-o.y)*k}
   if(mode==='client'){CR.x+=(CR.tx-CR.x)*k;CR.y+=(CR.ty-CR.y)*k}else creatureUpdate(dt)}
@@ -338,17 +345,17 @@ function drawOverlay(){if(rHold<.15)return;const w=Math.min(300,W*.6),x=(W-w)/2,
   ctx.fillStyle='#000a';ctx.fillRect(x-2,y-2,w+4,22);ctx.fillStyle='#e04040';ctx.fillRect(x,y,w*Math.min(1,rHold/4),18);
   ctx.fillStyle='#fff';ctx.font='12px monospace';ctx.textAlign='center';ctx.fillText('SUNUCU SIFIRLANIYOR '+Math.min(4,rHold).toFixed(1)+'/4s',W/2,y+13);ctx.textAlign='left'}
 // --- paneller ---
-const vis={hud:true,bk:true,wtree:true,help:true},bk=document.getElementById('bk'),tcv=document.getElementById('tree'),tc=tcv.getContext('2d');
+const vis={hud:true,bk:true,wtree:true,help:true,cfg:false},bk=document.getElementById('bk'),tcv=document.getElementById('tree'),tc=tcv.getContext('2d');
 const row=(k,v,c)=>`<div class="r"><span class="k">${k}</span><span style="color:${c||'#e8e8ff'}">${v}</span></div>`;
 const bar=(f,c)=>`<div class="bar"><i style="width:${Math.max(0,Math.min(1,f))*100}%;background:${c}"></i></div>`;
 function hudRender(){
   if(vis.hud){const s=P.sp,m=keys['c']?['EĞİL','#6ee7b7']:carry?['KUTU','#fbbf24']:P.run?['KOŞ','#fb7185']:['YÜRÜ','#93c5fd'];
-    hud.innerHTML=`<div class="h" style="color:#a5b4fc">EXPEDITION_001 · v0.5</div>`+row('konum',P.x.toFixed(1)+', '+P.y.toFixed(1),'#67e8f9')+row('hız',s.toFixed(1)+' stud/s','#86efac')+row('',(s*CM_PER_STUD).toFixed(0)+' cm/s · '+(s*CM_PER_STUD*.036).toFixed(1)+' km/h','#6b7a99')+row('mod',m[0],m[1])+row('zoom',zoom.toFixed(1)+'x','#c4b5fd')+row('sen','P-'+ID+' · '+(others.size+1)+' oyuncu','#f9a8d4')+(stOn?row('stamina',P.st.toFixed(1)+'s'+(P.tired?' · YORGUN':''),P.tired?'#f87171':'#4ade80')+bar(P.st/7,P.tired?'#e04040':'#4adf7a'):'')}
+    hud.innerHTML=`<div class="h" style="color:#a5b4fc">EXPEDITION_001 · v0.5</div>`+row('konum',P.x.toFixed(1)+', '+P.y.toFixed(1),'#67e8f9')+row('hız',s.toFixed(1)+' stud/s','#86efac')+row('',(s*CM_PER_STUD).toFixed(0)+' cm/s · '+(s*CM_PER_STUD*.036).toFixed(1)+' km/h','#6b7a99')+row('mod',m[0],m[1])+row('zoom',zoom.toFixed(1)+'x','#c4b5fd')+row('sen','P-'+ID+' · '+(others.size+1)+' oyuncu','#f9a8d4')+(stOn?row('stamina',P.st.toFixed(1)+'s'+(P.tired?' · YORGUN':''),P.tired?'#f87171':'#4ade80')+bar(P.st/SPEED.stam,P.tired?'#e04040':'#4adf7a'):'')}
   if(vis.bk){const C=CR,col=SC[C.state]||'#ccc',d=Math.hypot(C.x-P.x,C.y-P.y),sv=DIR.get(ID),sc=sv>=75?'#f87171':sv>=45?'#fbbf24':'#4ade80';
     bk.innerHTML=`<div class="h" style="color:#ff9a3c">THE BREAKER <span style="color:#8f8fc0;font-weight:400">· Entity 001</span></div><div><span class="badge" style="background:${col}">${lb(C.state)}</span> <span>${C.sp.toFixed(1)} stud/s · ${(C.sp*CM_PER_STUD).toFixed(0)} cm/s</span></div>`
       +row('mesafe',d.toFixed(0)+' stud','#67e8f9')+row('ETA',dT(d,CV.chase).toFixed(1)+' s (takip hızı)','#fbbf24')
       +row('stres',sv.toFixed(0)+'/100',sc)+bar(sv/100,sc)
-      +row('yetenek CD',C.cd>0?C.cd.toFixed(0)+' s':'HAZIR',C.cd>0?'#f87171':'#4ade80')+bar(1-C.cd/AI.skillCd,C.cd>0?'#f59e0b':'#4ade80')
+      +row('yetenek CD',C.cd>0?C.cd.toFixed(0)+' s':'HAZIR',C.cd>0?'#f87171':'#4ade80')+bar(AI.skillCd?1-C.cd/AI.skillCd:1,C.cd>0?'#f59e0b':'#4ade80')
       +`<div class="r"><span class="k">hız</span><span><b style="color:#5ec26a">${CV.walk.toFixed(1)}</b> yürü · <b style="color:#ff5a4a">${CV.chase.toFixed(1)}</b> takip · <b style="color:#ff6a00">${CV.overdrive.toFixed(1)}</b> OD</span></div>`
       +row('son geçiş',`${lb(trn.f)||'—'} → ${lb(trn.t)}`,col)}
   if(vis.wtree)treeDraw()}
@@ -382,26 +389,53 @@ function treeDraw(){const d=devicePixelRatio||1;tc.setTransform(d,0,0,d,0,0);tc.
   for(const k in SC)tnode(k,k===cur,hot&&k===trn.f,false);
   if(lab){tc.globalAlpha=1;tc.font='bold 10px monospace';tc.textAlign='center';const w=tc.measureText(trn.w).width+10;tc.fillStyle='#000c';tc.fillRect(lab[0]-w/2,lab[1]-17,w,14);tc.fillStyle=SC[trn.t];tc.fillText(trn.w,lab[0],lab[1]-7)}
   tc.globalAlpha=1}
-function initUI(){const d=devicePixelRatio||1;tcv.width=460*d;tcv.height=290*d;
+const CFGDEF=[
+['OYUNCU'],
+['Yürüme hızı',SPEED,'walk'],['Koşu ek hız',SPEED,'runBoost'],['Stamina süresi (sn)',SPEED,'stam'],
+['Ses: eğilme',AI.noise,'crouch'],['Ses: yürüme',AI.noise,'walk'],['Ses: koşma',AI.noise,'run'],
+['YARATIK HAREKET'],
+['Yürüme hızı',CV,'walk'],['Takip hızı',CV,'chase'],['Overdrive max hız',CV,'overdrive'],
+['Dönüş hızı',AI,'turn'],['Görüş mesafesi',AI,'sight'],['Yakalama mesafesi',AI,'catchR'],
+['OVERDRIVE'],
+['Ateşleme bekleme (sn)',AI.od,'start'],['İvmelenme süresi (sn)',AI.od,'accel'],['Koşu süresi (sn)',AI.od,'run'],['Fren süresi (sn)',AI.od,'brake'],['Dönüş hızı (OD)',AI.od,'turn'],['Yetenek CD (sn)',AI,'skillCd'],
+['STRES'],
+['Azalma /sn',AI,'stressDecay'],['Güvenli bölge azalma /sn',AI,'safeDecay']];
+const CFGD=JSON.stringify(CFGDEF.filter(r=>r[1]).map(r=>r[1][r[2]]));
+function cfgSave(){try{localStorage.setItem('exp_cfg',JSON.stringify(CFGDEF.filter(r=>r[1]).map(r=>r[1][r[2]])))}catch(e){}}
+function cfgBuild(){const el=$('cfg');let h='<div class="h" style="color:#c9c9ee">AYARLAR <button id="cfgr" style="float:right">Varsayılan</button></div>',k=0;
+  for(const r of CFGDEF){if(!r[1]){h+='<div class="g">'+r[0]+'</div>';continue}h+=`<label>${r[0]}<input type="number" step="any" data-i="${k++}" value="${r[1][r[2]]}"></label>`}
+  h+='<div style="color:#6b7a99;margin-top:6px">Yaratık ayarları odayı kuran (host) oyuncuda geçerli.</div>';el.innerHTML=h;
+  const L=CFGDEF.filter(r=>r[1]);
+  el.querySelectorAll('input').forEach(inp=>{inp.onchange=()=>{const r=L[+inp.dataset.i],v=parseFloat(inp.value);if(isFinite(v)&&v>=0){r[1][r[2]]=v;cfgSave()}else inp.value=r[1][r[2]]}});
+  $('cfgr').onclick=()=>{JSON.parse(CFGD).forEach((v,i)=>{L[i][1][L[i][2]]=v});cfgSave();cfgBuild()}}
+try{const sv=JSON.parse(localStorage.getItem('exp_cfg')||'null'),L=CFGDEF.filter(r=>r[1]);if(sv&&sv.length===L.length)sv.forEach((v,i)=>{if(isFinite(v))L[i][1][L[i][2]]=v})}catch(e){}
+function initUI(){cfgBuild();const d=devicePixelRatio||1;tcv.width=460*d;tcv.height=290*d;
   document.querySelectorAll('#tb button').forEach(b=>{b.onclick=()=>{const k=b.dataset.w;vis[k]=!vis[k];document.getElementById(k).style.display=vis[k]?'':'none';b.classList.toggle('on',vis[k]);b.blur()}});
   if(innerWidth<900)for(const k of['wtree','help']){vis[k]=false;document.getElementById(k).style.display='none';document.querySelector('#tb [data-w='+k+']').classList.remove('on')}
   setInterval(()=>{if(!vis.wtree)return;const n=performance.now();$('tlog').innerHTML=HIST.map((h,i)=>`<div style="opacity:${1-i*.11}"><span class="ag">${((n-h.at)/1000).toFixed(1)}s</span> <b style="color:${SC[h.f]||'#778'}">${lb(h.f)||'—'}</b> → <b style="color:${SC[h.t]}">${lb(h.t)}</b> <span class="w">${h.w}</span></div>`).join('')},250)}
 // --- ağ: otomatik oda (max 10), internet yoksa solo ---
+const ICE={config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:global.stun.twilio.com:3478'},
+  {urls:'turn:openrelay.metered.ca:80',username:'openrelayproject',credential:'openrelayproject'},
+  {urls:'turn:openrelay.metered.ca:443',username:'openrelayproject',credential:'openrelayproject'},
+  {urls:'turn:openrelay.metered.ca:443?transport=tcp',username:'openrelayproject',credential:'openrelayproject'}]}};
+const cleanRC=v=>(v||'').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,12);
+let RC=cleanRC(new URLSearchParams(location.search).get('room')||(()=>{try{return localStorage.getItem('exp_room')}catch(e){return ''}})());
+const pid=n=>'expsim-'+(RC?RC+'-':'')+'r'+n;
 let mode='solo',peer=null,conns=[],roomN=0,tryN=1,gen=0,rHold=0,rDone=false,dbg=true,stOn=false;
 const others=new Map(),ID=Math.random().toString(36).slice(2,6),$=id=>document.getElementById(id);
 const tx=(m,ex)=>{for(const c of conns)if(c!==ex&&c.open)c.send(m)};
 const kill=()=>{for(const c of conns)try{c.close()}catch(e){}conns=[];others.clear();if(peer){try{peer.destroy()}catch(e){}peer=null}};
 function solo(){gen++;kill();mode='solo'}
 function auto(n){const g=++gen;kill();if(typeof Peer==='undefined'||n>20)return solo();
-  mode='connecting';tryN=n;const p=peer=new Peer('expsim-r'+n);
+  mode='connecting';tryN=n;const p=peer=new Peer(pid(n),ICE);
   const to=setTimeout(()=>{if(g===gen&&!p.open)solo()},7000);
   p.on('open',()=>{clearTimeout(to);if(g!==gen)return;mode='host';roomN=n});
   p.on('connection',c=>c.on('open',()=>{if(g!==gen)return;if(conns.length>=9){c.send({t:'full'});setTimeout(()=>c.close(),300);return}link(c)}));
   p.on('error',e=>{if(g!==gen)return;clearTimeout(to);if(e.type==='unavailable-id'){p.destroy();join(n,g)}else if(!p.open)solo()})}
-function join(n,g){if(g!==gen)return;const p=peer=new Peer();
+function join(n,g){if(g!==gen)return;const p=peer=new Peer(ICE);
   const to=setTimeout(()=>{if(g===gen)solo()},7000);
-  p.on('open',()=>{if(g!==gen)return;clearTimeout(to);const c=p.connect('expsim-r'+n,{reliable:true});
-    const t2=setTimeout(()=>{if(g===gen&&!c.open){try{c.close()}catch(e){}auto(n+1)}},5000);
+  p.on('open',()=>{if(g!==gen)return;clearTimeout(to);const c=p.connect(pid(n),{reliable:true});
+    const t2=setTimeout(()=>{if(g===gen&&!c.open){try{c.close()}catch(e){}auto(n+1)}},12000);
     c.on('open',()=>{clearTimeout(t2);if(g!==gen)return;mode='client';roomN=n;CR.first=true;link(c)})});
   p.on('error',e=>{if(g!==gen)return;clearTimeout(to);if(e.type==='peer-unavailable')setTimeout(()=>{if(g===gen)auto(n+1)},300);else if(!p.open)solo()})}
 function onP(m){if(m.id===ID)return;const o=others.get(m.id);others.set(m.id,{...m,tx:m.x,ty:m.y,x:o?o.x:m.x,y:o?o.y:m.y,t:performance.now()})}
@@ -417,9 +451,13 @@ function link(c){conns.push(c);
     if(mode==='client'&&!conns.length){mode='connecting';setTimeout(()=>auto(1),300+Math.random()*1500)}})}
 setInterval(()=>{if(!conns.length)return;tx({t:'p',id:ID,x:P.x,y:P.y,face:P.face,carry,nr:noiseR()});
   if(mode==='host')tx({t:'c',x:CR.x,y:CR.y,hd:CR.hd,sp:CR.sp,s:CR.state,S:DIR.S,cd:CR.cd,tf:trn.f,tw:trn.w,n:trn.n,W:BLOCKS.map(b=>[b.open,b.prog])})},66);
-setInterval(()=>$('pc').textContent=mode==='solo'?'Solo (çevrimdışı)':mode==='connecting'?'Bağlanıyor…':'Oda '+roomN+' · '+(others.size+1)+'/10',400);
+setInterval(()=>$('pc').textContent=mode==='solo'?'Solo (çevrimdışı)':mode==='connecting'?'Bağlanıyor…':(RC?RC+' · ':'')+'Oda '+roomN+' · '+(others.size+1)+'/10',400);
 addEventListener('beforeunload',()=>{if(peer)try{peer.destroy()}catch(e){}});
 $('st').onclick=e=>{stOn=!stOn;e.target.textContent='Stamina: '+(stOn?'AÇIK':'KAPALI');e.target.blur()};
+setInterval(()=>{if(mode==='solo')auto(1)},15000); // çevrimdışı kaldıysa tekrar dene
+$('rcb').onclick=()=>{RC=cleanRC($('rc').value);$('rc').value=RC;try{localStorage.setItem('exp_room',RC)}catch(e){}
+  const u=new URL(location.href);if(RC)u.searchParams.set('room',RC);else u.searchParams.delete('room');history.replaceState(null,'',u);auto(1)};
+$('rc').value=RC;
 initUI();auto(1);
 let last=performance.now();
 function loop(n){const dt=Math.min(.05,(n-last)/1000);last=n;update(dt);stepWorld(dt);draw();requestAnimationFrame(loop)}
