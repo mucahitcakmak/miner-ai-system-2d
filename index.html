@@ -16,7 +16,10 @@ canvas{display:block;width:100%;height:100%}
 #cfg{position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top,0px));transform:translateX(-50%);width:330px;max-height:80%;overflow:auto;border:1px solid #3a3a6a;padding:8px 10px;font-size:12px;line-height:1.6}
 #cfg input{font:inherit;width:7ch;background:#2a2a50;color:var(--fg);border:1px solid #4a4a8a;padding:1px 4px}
 #cfg .g{color:#ff9a3c;font-weight:700;margin-top:6px}#cfg label{display:flex;justify-content:space-between;gap:8px}
-#hud,#bk,#wtree,#help,#top,#cfg{border-radius:8px;background:rgba(16,16,38,.88)}
+#nlog{position:fixed;left:50%;bottom:calc(8px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(560px,60vw);border:1px solid #3a3a6a;padding:6px 10px;font-size:11px}
+#nlog button{font:inherit;background:#2a2a50;color:var(--fg);border:1px solid #4a4a8a;padding:0 6px;float:right}
+#nlogt{margin:4px 0 0;height:150px;overflow:auto;white-space:pre-wrap;word-break:break-all;line-height:1.4}
+#hud,#bk,#wtree,#help,#top,#cfg,#nlog{border-radius:8px;background:rgba(16,16,38,.88)}
 #hud{width:236px;font-size:12.5px}
 #bk{position:fixed;left:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));width:262px;border:1px solid #3a3a6a;padding:8px 10px;line-height:1.55;font-size:12.5px;pointer-events:none}
 #wtree{position:fixed;left:8px;top:50%;transform:translateY(-50%);border:1px solid #3a3a6a;padding:8px 10px;width:460px;font-size:12px}
@@ -31,7 +34,8 @@ canvas{display:block;width:100%;height:100%}
 </style></head><body>
 <canvas id="c"></canvas>
 <div id="hud" class="win"></div><div id="bk" class="win"></div><div id="wtree" class="win"><div class="h" style="color:#c9c9ee">DAVRANIŞ AĞACI · canlı</div><canvas id="tree"></canvas><div id="tlog"></div></div>
-<div id="top"><div id="tb"><button data-w="hud" class="on">Bilgi</button><button data-w="bk" class="on">Breaker</button><button data-w="wtree" class="on">Ağaç</button><button data-w="help">Yardım</button><button data-w="cfg">Ayar</button></div><button id="st">Stamina: KAPALI</button><br><span id="pc"></span></div>
+<div id="top"><div id="tb"><button data-w="hud" class="on">Bilgi</button><button data-w="bk" class="on">Breaker</button><button data-w="wtree" class="on">Ağaç</button><button data-w="help">Yardım</button><button data-w="cfg">Ayar</button><button data-w="nlog" class="on">Log</button></div><button id="st">Stamina: KAPALI</button><br><span id="pc"></span></div>
+<div id="nlog" class="win"><b>AĞ LOGU</b> <button id="nlc">Kopyala</button><pre id="nlogt"></pre></div>
 <div id="cfg" class="win" style="display:none"></div>
 <div id="help" style="display:none">WASD/Oklar: hareket<br>Shift: koş (22) · C: eğil (4)<br>B: kutu (6.5) · M: tüm harita · +/- tekerlek: zoom<br>G: modül sınırları · T: AI debug · F: yetenek CD sıfırla<br>R (4 sn basılı): herkesi sıfırla<br>G: modül sınırları · R: respawn</div>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
@@ -348,7 +352,7 @@ function drawOverlay(){if(rHold<.15)return;const w=Math.min(300,W*.6),x=(W-w)/2,
   ctx.fillStyle='#000a';ctx.fillRect(x-2,y-2,w+4,22);ctx.fillStyle='#e04040';ctx.fillRect(x,y,w*Math.min(1,rHold/4),18);
   ctx.fillStyle='#fff';ctx.font='12px monospace';ctx.textAlign='center';ctx.fillText('SUNUCU SIFIRLANIYOR '+Math.min(4,rHold).toFixed(1)+'/4s',W/2,y+13);ctx.textAlign='left'}
 // --- paneller ---
-const vis={hud:true,bk:true,wtree:true,help:false,cfg:false},bk=document.getElementById('bk'),tcv=document.getElementById('tree'),tc=tcv.getContext('2d');
+const vis={hud:true,bk:true,wtree:true,help:false,cfg:false,nlog:true},bk=document.getElementById('bk'),tcv=document.getElementById('tree'),tc=tcv.getContext('2d');
 const row=(k,v,c)=>`<div class="r"><span class="k">${k}</span><span style="color:${c||'#e8e8ff'}">${v}</span></div>`;
 const bar=(f,c)=>`<div class="bar"><i style="width:${Math.max(0,Math.min(1,f))*100}%;background:${c}"></i></div>`;
 function hudRender(){
@@ -426,19 +430,30 @@ let mode='solo',peer=null,conns=[],roomN=0,tryN=1,gen=0,rHold=0,rDone=false,dbg=
 const others=new Map(),ID=Math.random().toString(36).slice(2,6),$=id=>document.getElementById(id);
 const tx=(m,ex)=>{for(const c of conns)if(c!==ex&&c.open)c.send(m)};
 const kill=()=>{for(const c of conns)try{c.close()}catch(e){}conns=[];others.clear();if(peer){try{peer.destroy()}catch(e){}peer=null}};
-function solo(){gen++;kill();mode='solo'}
-function auto(n){const g=++gen;kill();if(typeof Peer==='undefined'||n>20)return solo();
-  mode='connecting';tryN=n;const p=peer=new Peer(pid(n),ICE);
-  const to=setTimeout(()=>{if(g===gen&&!p.open)solo()},7000);
-  p.on('open',()=>{clearTimeout(to);if(g!==gen)return;mode='host';roomN=n});
-  p.on('connection',c=>c.on('open',()=>{if(g!==gen)return;if(conns.length>=9){c.send({t:'full'});setTimeout(()=>c.close(),300);return}link(c)}));
-  p.on('error',e=>{if(g!==gen)return;clearTimeout(to);if(e.type==='unavailable-id'){p.destroy();join(n,g)}else if(!p.open)solo()})}
-function join(n,g){if(g!==gen)return;const p=peer=new Peer(ICE);
-  const to=setTimeout(()=>{if(g===gen)solo()},7000);
-  p.on('open',()=>{if(g!==gen)return;clearTimeout(to);const c=p.connect(pid(n),{reliable:true});
-    const t2=setTimeout(()=>{if(g===gen&&!c.open){try{c.close()}catch(e){}auto(n+1)}},12000);
-    c.on('open',()=>{clearTimeout(t2);if(g!==gen)return;mode='client';roomN=n;CR.first=true;link(c)})});
-  p.on('error',e=>{if(g!==gen)return;clearTimeout(to);if(e.type==='peer-unavailable')setTimeout(()=>{if(g===gen)auto(n+1)},300);else if(!p.open)solo()})}
+const NL=[],T0=performance.now();
+function nlog(m){const t=((performance.now()-T0)/1000).toFixed(1).padStart(5);NL.push(t+'s '+m);if(NL.length>60)NL.shift();console.log('[net]',m);const el=$('nlogt');if(el){el.textContent=NL.join('\n');el.scrollTop=el.scrollHeight}}
+function iceLog(c,tag){let n=0;const hook=()=>{const pc=c.peerConnection;if(!pc||c._ih)return;c._ih=1;
+  pc.addEventListener('iceconnectionstatechange',()=>nlog(tag+' ICE: '+pc.iceConnectionState));
+  pc.addEventListener('icegatheringstatechange',()=>nlog(tag+' gathering: '+pc.iceGatheringState));
+  pc.addEventListener('icecandidate',e=>{if(e.candidate)nlog(tag+' aday: '+e.candidate.type+(e.candidate.protocol?' '+e.candidate.protocol:''))})};
+  hook();const iv=setInterval(()=>{hook();if(c._ih||++n>20)clearInterval(iv)},100)}
+function solo(why){gen++;kill();mode='solo';nlog('SOLO moduna düşüldü'+(why?': '+why:''))}
+function auto(n){const g=++gen;kill();if(typeof Peer==='undefined'||n>20)return solo(typeof Peer==='undefined'?'PeerJS yüklenemedi':'oda>20');
+  mode='connecting';tryN=n;nlog('auto('+n+'): host olarak kayıt deneniyor → '+pid(n));const p=peer=new Peer(pid(n),ICE);
+  const to=setTimeout(()=>{if(g===gen&&!p.open)solo('sinyal sunucusuna 7 sn içinde bağlanılamadı')},7000);
+  p.on('open',id=>{clearTimeout(to);if(g!==gen)return;mode='host';roomN=n;nlog('HOST açıldı: '+id+' (Oda '+n+')')});
+  p.on('disconnected',()=>nlog('host: sinyal sunucusu bağlantısı koptu'));
+  p.on('connection',c=>{nlog('host: gelen bağlantı isteği peer='+c.peer);iceLog(c,'host<'+c.peer.slice(0,4));
+    c.on('open',()=>{if(g!==gen)return;if(conns.length>=9){nlog('host: oda dolu → '+c.peer+' yönlendiriliyor');c.send({t:'full'});setTimeout(()=>c.close(),300);return}nlog('host: bağlantı AÇILDI peer='+c.peer+' ('+(conns.length+2)+' kişi)');link(c)});
+    c.on('error',e=>nlog('host: conn hata '+e.type))});
+  p.on('error',e=>{if(g!==gen)return;clearTimeout(to);nlog('host error: '+e.type+' · '+e.message);if(e.type==='unavailable-id'){nlog('Oda '+n+' dolu/mevcut → katılmayı deniyorum');p.destroy();join(n,g)}else if(!p.open)solo('host hatası '+e.type)})}
+function join(n,g){if(g!==gen)return;nlog('join('+n+'): misafir peer oluşturuluyor');const p=peer=new Peer(ICE);
+  const to=setTimeout(()=>{if(g===gen)solo('join: sinyal sunucusu 7 sn zaman aşımı')},7000);
+  p.on('open',id=>{if(g!==gen)return;clearTimeout(to);nlog('join: peer açıldı '+id+' → '+pid(n)+' hedefine bağlanılıyor');const c=p.connect(pid(n),{reliable:true});iceLog(c,'join');
+    const t2=setTimeout(()=>{if(g===gen&&!c.open){nlog('join: ZAMAN AŞIMI (12sn) · bağlantı kurulamadı (büyük olasılıkla NAT/TURN) → Oda '+(n+1)+' deneniyor');try{c.close()}catch(e){}auto(n+1)}},12000);
+    c.on('open',()=>{clearTimeout(t2);if(g!==gen)return;mode='client';roomN=n;CR.first=true;nlog('CLIENT bağlandı: Oda '+n);link(c)});
+    c.on('error',e=>nlog('join: conn hata '+e.type));c.on('close',()=>nlog('join: conn kapandı'))});
+  p.on('error',e=>{if(g!==gen)return;clearTimeout(to);nlog('join error: '+e.type+' · '+e.message);if(e.type==='peer-unavailable')setTimeout(()=>{if(g===gen){nlog('Oda '+n+' host bulunamadı → Oda '+(n+1));auto(n+1)}},300);else if(!p.open)solo('join hatası '+e.type)})}
 function onP(m){if(m.id===ID)return;const o=others.get(m.id);others.set(m.id,{...m,tx:m.x,ty:m.y,x:o?o.x:m.x,y:o?o.y:m.y,t:performance.now()})}
 function onC(m){if(CR.first){CR.x=m.x;CR.y=m.y;CR.first=false}CR.tx=m.x;CR.ty=m.y;CR.hd=m.hd;CR.sp=m.sp;CR.state=m.s;DIR.S=m.S||{};CR.cd=m.cd||0;if(m.n!==trn.n){trn={f:m.tf,t:m.s,w:m.tw,n:m.n,at:performance.now()};HIST.unshift(trn);HIST.length=Math.min(HIST.length,7)}(m.W||[]).forEach((w,i)=>{if(BLOCKS[i]){BLOCKS[i].open=w[0];BLOCKS[i].prog=w[1]}})}
 function link(c){conns.push(c);
@@ -448,14 +463,16 @@ function link(c){conns.push(c);
     case'c':onC(m);break;
     case'tp':if(m.id===ID)tpSpawn();break;
     case'reset':doReset();if(mode==='host')tx(m,c);break}});
-  c.on('close',()=>{conns=conns.filter(d=>d!==c);if(c._pid)others.delete(c._pid);
+  c.on('close',()=>{nlog('bağlantı kapandı '+(c.peer||''));conns=conns.filter(d=>d!==c);if(c._pid)others.delete(c._pid);
     if(mode==='client'&&!conns.length){mode='connecting';setTimeout(()=>auto(1),300+Math.random()*1500)}})}
 setInterval(()=>{if(!conns.length)return;tx({t:'p',id:ID,x:P.x,y:P.y,face:P.face,carry,nr:noiseR()});
   if(mode==='host')tx({t:'c',x:CR.x,y:CR.y,hd:CR.hd,sp:CR.sp,s:CR.state,S:DIR.S,cd:CR.cd,tf:trn.f,tw:trn.w,n:trn.n,W:BLOCKS.map(b=>[b.open,b.prog])})},66);
 setInterval(()=>$('pc').textContent=mode==='solo'?'Solo (çevrimdışı)':mode==='connecting'?'Bağlanıyor…':'Oda '+roomN+' · '+(others.size+1)+'/10',400);
 addEventListener('beforeunload',()=>{if(peer)try{peer.destroy()}catch(e){}});
 $('st').onclick=e=>{stOn=!stOn;e.target.textContent='Stamina: '+(stOn?'AÇIK':'KAPALI');e.target.blur()};
-setInterval(()=>{if(mode==='solo')auto(1)},15000); // çevrimdışı kaldıysa tekrar dene
+setInterval(()=>{if(mode==='solo'){nlog('yeniden deneme');auto(1)}},15000); // çevrimdışı kaldıysa tekrar dene
+$('nlc').onclick=()=>{const t=NL.join('\n');try{navigator.clipboard.writeText(t)}catch(e){}$('nlc').textContent='Kopyalandı';setTimeout(()=>$('nlc').textContent='Kopyala',1500)};
+nlog('başladı · ID='+ID+' · ICE sunucu sayısı='+ICE.config.iceServers.length);
 initUI();auto(1);
 let last=performance.now();
 function loop(n){const dt=Math.min(.05,(n-last)/1000);last=n;update(dt);stepWorld(dt);draw();requestAnimationFrame(loop)}
