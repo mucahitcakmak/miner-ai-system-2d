@@ -158,7 +158,7 @@ function draw(){
   drawBreaker(ox,oy,z);
   // diğer oyuncular
   const now=performance.now();
-  for(const[id,o]of others){if(now-o.t>3000){others.delete(id);continue}
+  for(const[id,o]of others){if(now-o.t>8000){others.delete(id);continue}
     const rx=(o.x-ox)*z,ry=(o.y-oy)*z,u=z*.5,col=`hsl(${parseInt(id,36)%360},70%,55%)`;
     ctx.fillStyle='rgba(0,0,0,.35)';ctx.beginPath();ctx.ellipse(rx,ry+u*1.6,u*1.7,u*.8,0,0,7);ctx.fill();
     ctx.fillStyle='#e8c9a0';ctx.fillRect(rx-u*1.2,ry-u*1.6,u*2.4,u*2);
@@ -421,10 +421,13 @@ function initUI(){cfgBuild();const d=devicePixelRatio||1;tcv.width=460*d;tcv.hei
   if(innerWidth<900)for(const k of['wtree','help']){vis[k]=false;document.getElementById(k).style.display='none';document.querySelector('#tb [data-w='+k+']').classList.remove('on')}
   setInterval(()=>{if(!vis.wtree)return;const n=performance.now();$('tlog').innerHTML=HIST.map((h,i)=>`<div style="opacity:${1-i*.11}"><span class="ag">${((n-h.at)/1000).toFixed(1)}s</span> <b style="color:${SC[h.f]||'#778'}">${lb(h.f)||'—'}</b> → <b style="color:${SC[h.t]}">${lb(h.t)}</b> <span class="w">${h.w}</span></div>`).join('')},250)}
 // --- ağ: otomatik oda (max 10), internet yoksa solo ---
-const ICE={config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:global.stun.twilio.com:3478'},
-  {urls:'turn:openrelay.metered.ca:80',username:'openrelayproject',credential:'openrelayproject'},
-  {urls:'turn:openrelay.metered.ca:443',username:'openrelayproject',credential:'openrelayproject'},
-  {urls:'turn:openrelay.metered.ca:443?transport=tcp',username:'openrelayproject',credential:'openrelayproject'}]}};
+const TURN_STATIC=[]; // sabit TURN bilgisi: [{urls:'turn:host:80',username:'..',credential:'..'}]
+const TURN_API=''; // alternatif: servisin kimlik bilgisi URL'si (örn. Metered .../api/v1/turn/credentials?apiKey=...)
+const ICE={config:{iceServers:[{urls:'stun:stun.cloudflare.com:3478'},{urls:'stun:stun.l.google.com:19302'},...TURN_STATIC]}};
+async function loadTurn(){if(TURN_STATIC.length)nlog('sabit TURN: '+TURN_STATIC.length+' sunucu');if(!TURN_API){if(!TURN_STATIC.length)nlog('TURN yok → sadece STUN (farklı ağlarda bağlanamayabilir)');return}
+  try{const r=await fetch(TURN_API),j=await r.json();
+    const l=(Array.isArray(j)?j:j.iceServers||[]).map(x=>({...x,urls:[].concat(x.urls).filter(u=>!/:53(\?|$)/.test(u))})).filter(x=>x.urls.length);
+    ICE.config.iceServers.push(...l);nlog('TURN alındı: '+l.length+' sunucu grubu')}catch(e){nlog('TURN alınamadı: '+e.message)}}
 const pid=n=>'expsim-r'+n;
 let mode='solo',peer=null,conns=[],roomN=0,tryN=1,gen=0,rHold=0,rDone=false,dbg=true,stOn=false;
 const others=new Map(),ID=Math.random().toString(36).slice(2,6),$=id=>document.getElementById(id);
@@ -455,7 +458,7 @@ function join(n,g){if(g!==gen)return;nlog('join('+n+'): misafir peer oluşturulu
     c.on('error',e=>nlog('join: conn hata '+e.type));c.on('close',()=>nlog('join: conn kapandı'))});
   p.on('error',e=>{if(g!==gen)return;clearTimeout(to);nlog('join error: '+e.type+' · '+e.message);if(e.type==='peer-unavailable')setTimeout(()=>{if(g===gen){nlog('Oda '+n+' host bulunamadı → Oda '+(n+1));auto(n+1)}},300);else if(!p.open)solo('join hatası '+e.type)})}
 function onP(m){if(m.id===ID)return;const o=others.get(m.id);others.set(m.id,{...m,tx:m.x,ty:m.y,x:o?o.x:m.x,y:o?o.y:m.y,t:performance.now()})}
-function onC(m){if(CR.first){CR.x=m.x;CR.y=m.y;CR.first=false}CR.tx=m.x;CR.ty=m.y;CR.hd=m.hd;CR.sp=m.sp;CR.state=m.s;DIR.S=m.S||{};CR.cd=m.cd||0;if(m.n!==trn.n){trn={f:m.tf,t:m.s,w:m.tw,n:m.n,at:performance.now()};HIST.unshift(trn);HIST.length=Math.min(HIST.length,7)}(m.W||[]).forEach((w,i)=>{if(BLOCKS[i]){BLOCKS[i].open=w[0];BLOCKS[i].prog=w[1]}})}
+function onC(m){if(CR.first){CR.x=m.x;CR.y=m.y;CR.first=false}CR.tx=m.x;CR.ty=m.y;CR.hd=m.hd;CR.sp=m.sp;CR.state=m.s;DIR.S=m.S||{};CR.cd=m.cd||0;CR.path=m.pa&&m.pa.length?m.pa:null;CR.pi=0;if(m.n!==trn.n){trn={f:m.tf,t:m.s,w:m.tw,n:m.n,at:performance.now()};HIST.unshift(trn);HIST.length=Math.min(HIST.length,7)}(m.W||[]).forEach((w,i)=>{if(BLOCKS[i]){BLOCKS[i].open=w[0];BLOCKS[i].prog=w[1]}})}
 function link(c){conns.push(c);
   c.on('data',m=>{if(!m)return;switch(m.t){
     case'full':auto(tryN+1);break;
@@ -465,16 +468,20 @@ function link(c){conns.push(c);
     case'reset':doReset();if(mode==='host')tx(m,c);break}});
   c.on('close',()=>{nlog('bağlantı kapandı '+(c.peer||''));conns=conns.filter(d=>d!==c);if(c._pid)others.delete(c._pid);
     if(mode==='client'&&!conns.length){mode='connecting';setTimeout(()=>auto(1),300+Math.random()*1500)}})}
-setInterval(()=>{if(!conns.length)return;tx({t:'p',id:ID,x:P.x,y:P.y,face:P.face,carry,nr:noiseR()});
-  if(mode==='host')tx({t:'c',x:CR.x,y:CR.y,hd:CR.hd,sp:CR.sp,s:CR.state,S:DIR.S,cd:CR.cd,tf:trn.f,tw:trn.w,n:trn.n,W:BLOCKS.map(b=>[b.open,b.prog])})},66);
+function netTick(){if(!conns.length)return;tx({t:'p',id:ID,x:P.x,y:P.y,face:P.face,carry,nr:noiseR()});
+  if(mode==='host')tx({t:'c',x:CR.x,y:CR.y,hd:CR.hd,sp:CR.sp,s:CR.state,S:DIR.S,cd:CR.cd,tf:trn.f,tw:trn.w,n:trn.n,W:BLOCKS.map(b=>[b.open,b.prog]),pa:CR.path?CR.path.slice(CR.pi,CR.pi+14).map(q=>[+q[0].toFixed(1),+q[1].toFixed(1)]):null})};
 setInterval(()=>$('pc').textContent=mode==='solo'?'Solo (çevrimdışı)':mode==='connecting'?'Bağlanıyor…':'Oda '+roomN+' · '+(others.size+1)+'/10',400);
 addEventListener('beforeunload',()=>{if(peer)try{peer.destroy()}catch(e){}});
 $('st').onclick=e=>{stOn=!stOn;e.target.textContent='Stamina: '+(stOn?'AÇIK':'KAPALI');e.target.blur()};
 setInterval(()=>{if(mode==='solo'){nlog('yeniden deneme');auto(1)}},15000); // çevrimdışı kaldıysa tekrar dene
 $('nlc').onclick=()=>{const t=NL.join('\n');try{navigator.clipboard.writeText(t)}catch(e){}$('nlc').textContent='Kopyalandı';setTimeout(()=>$('nlc').textContent='Kopyala',1500)};
-nlog('başladı · ID='+ID+' · ICE sunucu sayısı='+ICE.config.iceServers.length);
-initUI();auto(1);
-let last=performance.now();
-function loop(n){const dt=Math.min(.05,(n-last)/1000);last=n;update(dt);stepWorld(dt);draw();requestAnimationFrame(loop)}
+nlog('başladı · ID='+ID+'');
+initUI();loadTurn().then(()=>auto(1));
+// Simülasyon + ağ: Web Worker zamanlayıcısı (arka plan sekmede kısılmaz). Çizim: rAF.
+let last=performance.now(),netAcc=0;
+function tick(){const n=performance.now(),dt=Math.min(.05,(n-last)/1000);last=n;update(dt);stepWorld(dt);netAcc+=dt*1000;if(netAcc>=66){netAcc=0;netTick()}}
+function loop(){draw();requestAnimationFrame(loop)}
+try{const wk=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),16)'],{type:'text/javascript'})));wk.onmessage=tick;nlog('worker tick aktif')}
+catch(e){setInterval(tick,16);nlog('worker yok → setInterval')}
 requestAnimationFrame(loop);
 </script></body></html>
