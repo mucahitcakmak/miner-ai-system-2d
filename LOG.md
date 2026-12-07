@@ -114,4 +114,4 @@ Spawn oyuncu: (-105,-14) LoadingSpur ucu. Yaratık: Cave_D3 (108,53.75).
 - Gerçek modül ölçülerini Studio'dan çek, haritayı hizala.
 - Koridor 3 tip + junction modüllerini ayrı yap.
 - Oyuncu isimleri, jumpscare, Journal.
-- Her adımda bu dosyayı güncelle.
+- Her adımda bu dosyayı güncelle..
