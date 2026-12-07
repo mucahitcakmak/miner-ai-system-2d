@@ -19,7 +19,7 @@ canvas{display:block;width:100%;height:100%}
 #hud,#bk,#wtree,#help,#top,#cfg{border-radius:8px;background:rgba(16,16,38,.88)}
 #hud{width:236px;font-size:12.5px}
 #bk{position:fixed;left:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));width:262px;border:1px solid #3a3a6a;padding:8px 10px;line-height:1.55;font-size:12.5px;pointer-events:none}
-#wtree{position:fixed;right:8px;top:calc(124px + env(safe-area-inset-top,0px));border:1px solid #3a3a6a;padding:8px 10px;width:460px;font-size:12px}
+#wtree{position:fixed;left:8px;top:50%;transform:translateY(-50%);border:1px solid #3a3a6a;padding:8px 10px;width:460px;font-size:12px}
 #tree{width:460px;height:290px;display:block}
 #tlog{margin-top:6px;line-height:1.5;min-height:100px}
 .h{font-weight:700;letter-spacing:.04em;margin-bottom:4px}
@@ -31,9 +31,9 @@ canvas{display:block;width:100%;height:100%}
 </style></head><body>
 <canvas id="c"></canvas>
 <div id="hud" class="win"></div><div id="bk" class="win"></div><div id="wtree" class="win"><div class="h" style="color:#c9c9ee">DAVRANIŞ AĞACI · canlı</div><canvas id="tree"></canvas><div id="tlog"></div></div>
-<div id="top"><div id="tb"><button data-w="hud" class="on">Bilgi</button><button data-w="bk" class="on">Breaker</button><button data-w="wtree" class="on">Ağaç</button><button data-w="help" class="on">Yardım</button><button data-w="cfg">Ayar</button></div><input id="rc" placeholder="oda kodu"> <button id="rcb">Gir</button><br><button id="st">Stamina: KAPALI</button><br><span id="pc"></span></div>
+<div id="top"><div id="tb"><button data-w="hud" class="on">Bilgi</button><button data-w="bk" class="on">Breaker</button><button data-w="wtree" class="on">Ağaç</button><button data-w="help">Yardım</button><button data-w="cfg">Ayar</button></div><button id="st">Stamina: KAPALI</button><br><span id="pc"></span></div>
 <div id="cfg" class="win" style="display:none"></div>
-<div id="help">WASD/Oklar: hareket<br>Shift: koş (22) · C: eğil (4)<br>B: kutu (6.5) · M: tüm harita · +/- tekerlek: zoom<br>G: modül sınırları · T: AI debug · F: yetenek CD sıfırla<br>R (4 sn basılı): herkesi sıfırla<br>G: modül sınırları · R: respawn</div>
+<div id="help" style="display:none">WASD/Oklar: hareket<br>Shift: koş (22) · C: eğil (4)<br>B: kutu (6.5) · M: tüm harita · +/- tekerlek: zoom<br>G: modül sınırları · T: AI debug · F: yetenek CD sıfırla<br>R (4 sn basılı): herkesi sıfırla<br>G: modül sınırları · R: respawn</div>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
 // ===== CONFIG (stud) =====
@@ -175,7 +175,7 @@ const PR=SPEED.walk+SPEED.runBoost;
 const RATIO={walk:6/18,chase:15/18,overdrive:30/18};
 const CV={walk:PR*RATIO.walk,chase:PR*RATIO.chase,overdrive:PR*RATIO.overdrive}; // stud/s
 const dS=(sp,t)=>sp*t, dT=(d,sp)=>d/sp;
-const AI={sight:45,catchR:2.6,investigate:[6,10],search:[10,15],loseT:2,relaxAfterCatch:10,patrolWait:[3,5],turn:3.5,noise:{crouch:6,walk:20,run:32},skillCd:0,stressDecay:2.5,safeDecay:6,od:{start:.65,accel:4,run:12,brake:1,turn:4},recovery:[2,3],excavate:[10,20],excavateP:.5,breach:{warn:2.5,drill:3}};
+const AI={sight:45,catchR:2.6,investigate:[6,10],search:[10,15],loseT:2,relaxAfterCatch:10,patrolWait:[3,5],turn:3.5,noise:{crouch:6,walk:20,run:32},skillCd:10,stressDecay:2.5,safeDecay:6,od:{start:.65,accel:4,run:12,brake:3.5,turn:.5,stun:2.5},recovery:[2,3],excavate:[10,20],excavateP:.5,breach:{warn:2.5,drill:3}};
 const CR_R=1.6,CS=2,GX0=-120,GY0=-80,GW=172,GH=80,D8=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
 const rnd=(a,b)=>a+Math.random()*(b-a),rr=a=>rnd(a[0],a[1]);
 const okR=(x,y,r)=>{if(!walk(x,y))return false;for(let i=0;i<8;i++){const a=i*.7854;if(!walk(x+Math.cos(a)*r,y+Math.sin(a)*r))return false}return true};
@@ -285,17 +285,20 @@ const STATES={
     update(C,dt){C.sp=0;if(C.t>1.5){C.relax=AI.relaxAfterCatch;setState(C,'PATROL',null,'oyuncu spawn\'a ışınlandı')}}},
   OVERDRIVE_START:{enter(C){C.sp=0;C.path=null;const i=allPlayers().find(p=>p.id===C.targetId);if(i)DIR.ev(i.id,'od',20,10)},
     update(C,dt){C.sp=0;if(C.t>AI.od.start)setState(C,'OVERDRIVE',null,'motor ateşlendi')}},
-  OVERDRIVE:{enter(C){C.v=CV.chase;C.rp=0},
+  OVERDRIVE:{enter(C){C.v=CV.chase},
     update(C,dt,I){C.v=Math.min(CV.overdrive,C.v+(CV.overdrive-CV.chase)/Math.max(.1,AI.od.accel)*dt);
       const i=I.find(x=>x.p.id===C.targetId);
       if(i&&i.safe)return setState(C,'OVERDRIVE_BRAKE',null,'hedef güvenli bölgede');
       if(i&&i.d<AI.catchR)return setState(C,'CATCH',i.p,'overdrive yakaladı');
       if(i&&(i.see||i.hear)){C.lx=i.p.x;C.ly=i.p.y}
-      C.rp-=dt;if(C.rp<=0){C.rp=.3;goTo(C,C.lx,C.ly)}
-      if(follow(C,dt,C.v,AI.od.turn)){const k=(Math.random()*PP.length)|0;C.lx=PP[k][0];C.ly=PP[k][1];goTo(C,C.lx,C.ly)} // hedef kayıpsa durma, koşmaya devam
+      const da=((Math.atan2(C.ly-C.y,C.lx-C.x)-C.hd+Math.PI*3)%(Math.PI*2))-Math.PI;
+      if(Math.abs(da)<1.2)C.hd+=Math.max(-AI.od.turn*dt,Math.min(AI.od.turn*dt,da)); // çok yavaş dönüş · hedef yanından geçtiyse düz devam
+      C.sp=C.v;
+      if(!movDir(C,dt))return setState(C,'RECOVERY',AI.od.stun,'duvara çarptı · sersemledi');
       if(C.t>AI.od.run)setState(C,'OVERDRIVE_BRAKE',null,'süre doldu')}},
   OVERDRIVE_BRAKE:{enter(C){C.v=C.sp},
-    update(C,dt,I){C.v=Math.max(0,C.v-CV.overdrive/AI.od.brake*dt);C.sp=C.v;if(!movDir(C,dt))C.v=0;
+    update(C,dt,I){C.v=Math.max(0,C.v-CV.overdrive/Math.max(.1,AI.od.brake)*dt);C.sp=C.v;
+      if(!movDir(C,dt)){if(C.v>CV.walk*2)return setState(C,'RECOVERY',AI.od.stun,'frenlerken duvara çarptı');C.v=0}
       const i=I.find(x=>x.p.id===C.targetId);if(i&&!i.safe&&i.d<AI.catchR)return setState(C,'CATCH',i.p,'frenlerken yakaladı');
       if(C.v<.3||C.t>AI.od.brake+.6){C.sp=0;setState(C,'RECOVERY',null,'durdu')}}},
   BREACH_START:{enter(C,w){C.bw=w;C.warn=0;C.sp=0;const cx=w.r[0]+w.r[2]/2;C.side=C.x<cx?-1:1;C.ax=cx+C.side*7;C.ay=w.r[1]+w.r[3]/2;goTo(C,C.ax,C.ay)},
@@ -304,7 +307,7 @@ const STATES={
       C.sp=0;C.hd=C.side<0?0:Math.PI;C.warn+=dt;if(C.warn>AI.breach.warn)setState(C,'BREACH',null,'uyarı bitti · delme')}},
   BREACH:{enter(C){C.sp=0;for(const p of allPlayers())if(Math.hypot(p.x-C.x,p.y-C.y)<45)DIR.ev(p.id,'b',15,10)},
     update(C,dt){C.sp=0;const w=C.bw;w.prog=Math.min(1,w.prog+dt/AI.breach.drill);if(w.prog>=1){w.open=true;buildGrid();setState(C,'RECOVERY',null,'geçit açıldı')}}},
-  RECOVERY:{enter(C){C.dur=rr(AI.recovery);C.sp=0;C.path=null;C.cd=AI.skillCd},
+  RECOVERY:{enter(C,d){C.dur=d||rr(AI.recovery);C.sp=0;C.v=0;C.path=null;C.cd=AI.skillCd},
     update(C,dt,I){C.sp=0;if(C.t>C.dur){const i=I.find(x=>x.p.id===C.targetId);
       if(i&&!i.safe&&i.d<60){C.lx=i.p.x;C.ly=i.p.y;setState(C,'CHASE',null,'toparlandı · hedef yakında')}else setState(C,'SEARCH',null,'toparlandı · hedef uzakta')}}}
 };
@@ -345,7 +348,7 @@ function drawOverlay(){if(rHold<.15)return;const w=Math.min(300,W*.6),x=(W-w)/2,
   ctx.fillStyle='#000a';ctx.fillRect(x-2,y-2,w+4,22);ctx.fillStyle='#e04040';ctx.fillRect(x,y,w*Math.min(1,rHold/4),18);
   ctx.fillStyle='#fff';ctx.font='12px monospace';ctx.textAlign='center';ctx.fillText('SUNUCU SIFIRLANIYOR '+Math.min(4,rHold).toFixed(1)+'/4s',W/2,y+13);ctx.textAlign='left'}
 // --- paneller ---
-const vis={hud:true,bk:true,wtree:true,help:true,cfg:false},bk=document.getElementById('bk'),tcv=document.getElementById('tree'),tc=tcv.getContext('2d');
+const vis={hud:true,bk:true,wtree:true,help:false,cfg:false},bk=document.getElementById('bk'),tcv=document.getElementById('tree'),tc=tcv.getContext('2d');
 const row=(k,v,c)=>`<div class="r"><span class="k">${k}</span><span style="color:${c||'#e8e8ff'}">${v}</span></div>`;
 const bar=(f,c)=>`<div class="bar"><i style="width:${Math.max(0,Math.min(1,f))*100}%;background:${c}"></i></div>`;
 function hudRender(){
@@ -366,7 +369,7 @@ const NODES={ROOT:[230,20,'THE BREAKER'],AMB:[46,64,'AMBIENT'],ALR:[138,64,'ALER
 const GCOL={ROOT:'#c9c9ee',AMB:'#5ec26a',ALR:'#4aa8ff',CMB:'#ff5a4a',OD:'#ff8a2a',BR:'#c49a62'};
 const gOf=s=>s.startsWith('OVERDRIVE')?'OD':s.startsWith('BREACH')?'BR':({PATROL:'AMB',EXCAVATE:'AMB',INVESTIGATE:'ALR',SEARCH:'ALR',CHASE:'CMB',CATCH:'CMB'})[s];
 const TREE=[['ROOT','AMB'],['ROOT','ALR'],['ROOT','CMB'],['ROOT','OD'],['ROOT','BR'],['AMB','PATROL'],['AMB','EXCAVATE'],['ALR','INVESTIGATE'],['ALR','SEARCH'],['CMB','CHASE'],['CMB','CATCH'],['OD','OVERDRIVE_START'],['BR','BREACH_START']];
-const EDGES=[['PATROL','EXCAVATE'],['EXCAVATE','PATROL'],['PATROL','INVESTIGATE'],['PATROL','CHASE'],['EXCAVATE','INVESTIGATE'],['EXCAVATE','CHASE'],['INVESTIGATE','CHASE'],['INVESTIGATE','PATROL'],['CHASE','SEARCH'],['CHASE','CATCH'],['CHASE','OVERDRIVE_START'],['CHASE','BREACH_START'],['SEARCH','CHASE'],['SEARCH','INVESTIGATE'],['SEARCH','PATROL'],['SEARCH','BREACH_START'],['CATCH','PATROL'],['OVERDRIVE_START','OVERDRIVE'],['OVERDRIVE','OVERDRIVE_BRAKE'],['OVERDRIVE','CATCH'],['OVERDRIVE_BRAKE','CATCH'],['OVERDRIVE_BRAKE','RECOVERY'],['BREACH_START','BREACH'],['BREACH_START','SEARCH'],['BREACH','RECOVERY'],['RECOVERY','CHASE'],['RECOVERY','SEARCH']];
+const EDGES=[['PATROL','EXCAVATE'],['EXCAVATE','PATROL'],['PATROL','INVESTIGATE'],['PATROL','CHASE'],['EXCAVATE','INVESTIGATE'],['EXCAVATE','CHASE'],['INVESTIGATE','CHASE'],['INVESTIGATE','PATROL'],['CHASE','SEARCH'],['CHASE','CATCH'],['CHASE','OVERDRIVE_START'],['CHASE','BREACH_START'],['SEARCH','CHASE'],['SEARCH','INVESTIGATE'],['SEARCH','PATROL'],['SEARCH','BREACH_START'],['CATCH','PATROL'],['OVERDRIVE_START','OVERDRIVE'],['OVERDRIVE','OVERDRIVE_BRAKE'],['OVERDRIVE','CATCH'],['OVERDRIVE','RECOVERY'],['OVERDRIVE_BRAKE','CATCH'],['OVERDRIVE_BRAKE','RECOVERY'],['BREACH_START','BREACH'],['BREACH_START','SEARCH'],['BREACH','RECOVERY'],['RECOVERY','CHASE'],['RECOVERY','SEARCH']];
 function qpt(a,b,cv,t){const dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy)||1,cx=(a[0]+b[0])/2-dy/L*cv,cy=(a[1]+b[1])/2+dx/L*cv,m=1-t;return[m*m*a[0]+2*m*t*cx+t*t*b[0],m*m*a[1]+2*m*t*cy+t*t*b[1],cx,cy]}
 function tedge(f,t,col,al,lw,hot){const a=NODES[f],b=NODES[t],cv=f>t?14:-14,c=qpt(a,b,cv,.5),dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy)||1;
   tc.globalAlpha=al;tc.strokeStyle=col;tc.lineWidth=lw;tc.beginPath();tc.moveTo(a[0],a[1]);tc.quadraticCurveTo(c[2],c[3],b[0],b[1]);tc.stroke();
@@ -397,7 +400,7 @@ const CFGDEF=[
 ['Yürüme hızı',CV,'walk'],['Takip hızı',CV,'chase'],['Overdrive max hız',CV,'overdrive'],
 ['Dönüş hızı',AI,'turn'],['Görüş mesafesi',AI,'sight'],['Yakalama mesafesi',AI,'catchR'],
 ['OVERDRIVE'],
-['Ateşleme bekleme (sn)',AI.od,'start'],['İvmelenme süresi (sn)',AI.od,'accel'],['Koşu süresi (sn)',AI.od,'run'],['Fren süresi (sn)',AI.od,'brake'],['Dönüş hızı (OD)',AI.od,'turn'],['Yetenek CD (sn)',AI,'skillCd'],
+['Ateşleme bekleme (sn)',AI.od,'start'],['İvmelenme süresi (sn)',AI.od,'accel'],['Koşu süresi (sn)',AI.od,'run'],['Yavaşlama süresi (sn)',AI.od,'brake'],['OD dönüş (rad/sn)',AI.od,'turn'],['Stun süresi (sn)',AI.od,'stun'],['Yetenek CD (sn)',AI,'skillCd'],
 ['STRES'],
 ['Azalma /sn',AI,'stressDecay'],['Güvenli bölge azalma /sn',AI,'safeDecay']];
 const CFGD=JSON.stringify(CFGDEF.filter(r=>r[1]).map(r=>r[1][r[2]]));
@@ -418,9 +421,7 @@ const ICE={config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun
   {urls:'turn:openrelay.metered.ca:80',username:'openrelayproject',credential:'openrelayproject'},
   {urls:'turn:openrelay.metered.ca:443',username:'openrelayproject',credential:'openrelayproject'},
   {urls:'turn:openrelay.metered.ca:443?transport=tcp',username:'openrelayproject',credential:'openrelayproject'}]}};
-const cleanRC=v=>(v||'').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,12);
-let RC=cleanRC(new URLSearchParams(location.search).get('room')||(()=>{try{return localStorage.getItem('exp_room')}catch(e){return ''}})());
-const pid=n=>'expsim-'+(RC?RC+'-':'')+'r'+n;
+const pid=n=>'expsim-r'+n;
 let mode='solo',peer=null,conns=[],roomN=0,tryN=1,gen=0,rHold=0,rDone=false,dbg=true,stOn=false;
 const others=new Map(),ID=Math.random().toString(36).slice(2,6),$=id=>document.getElementById(id);
 const tx=(m,ex)=>{for(const c of conns)if(c!==ex&&c.open)c.send(m)};
@@ -451,13 +452,10 @@ function link(c){conns.push(c);
     if(mode==='client'&&!conns.length){mode='connecting';setTimeout(()=>auto(1),300+Math.random()*1500)}})}
 setInterval(()=>{if(!conns.length)return;tx({t:'p',id:ID,x:P.x,y:P.y,face:P.face,carry,nr:noiseR()});
   if(mode==='host')tx({t:'c',x:CR.x,y:CR.y,hd:CR.hd,sp:CR.sp,s:CR.state,S:DIR.S,cd:CR.cd,tf:trn.f,tw:trn.w,n:trn.n,W:BLOCKS.map(b=>[b.open,b.prog])})},66);
-setInterval(()=>$('pc').textContent=mode==='solo'?'Solo (çevrimdışı)':mode==='connecting'?'Bağlanıyor…':(RC?RC+' · ':'')+'Oda '+roomN+' · '+(others.size+1)+'/10',400);
+setInterval(()=>$('pc').textContent=mode==='solo'?'Solo (çevrimdışı)':mode==='connecting'?'Bağlanıyor…':'Oda '+roomN+' · '+(others.size+1)+'/10',400);
 addEventListener('beforeunload',()=>{if(peer)try{peer.destroy()}catch(e){}});
 $('st').onclick=e=>{stOn=!stOn;e.target.textContent='Stamina: '+(stOn?'AÇIK':'KAPALI');e.target.blur()};
 setInterval(()=>{if(mode==='solo')auto(1)},15000); // çevrimdışı kaldıysa tekrar dene
-$('rcb').onclick=()=>{RC=cleanRC($('rc').value);$('rc').value=RC;try{localStorage.setItem('exp_room',RC)}catch(e){}
-  const u=new URL(location.href);if(RC)u.searchParams.set('room',RC);else u.searchParams.delete('room');history.replaceState(null,'',u);auto(1)};
-$('rc').value=RC;
 initUI();auto(1);
 let last=performance.now();
 function loop(n){const dt=Math.min(.05,(n-last)/1000);last=n;update(dt);stepWorld(dt);draw();requestAnimationFrame(loop)}
